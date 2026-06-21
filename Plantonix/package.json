@@ -1,0 +1,18 @@
+{
+  "name": "plantonix",
+  "version": "6.0.0",
+  "description": "PLANTONIX - Sistema de Gestão de Escalas para Home Care",
+  "private": true,
+  "scripts": {
+    "start": "firebase serve",
+    "build": "echo 'Build completo'",
+    "deploy": "firebase deploy --only hosting",
+    "deploy:rules": "firebase deploy --only firestore:rules"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "firebase-tools": "^13.0.0"
+  },
+  "author": "PLANTONIX Team",
+  "license": "MIT"
+}

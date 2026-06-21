@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2d4059">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="description" content="PLANTONIX - Sistema de Gestão de Escalas para Home Care">
+    <title>PLANTONIX - Gestão de Escalas</title>
+    
+    <!-- ===== LINKS PARA ARQUIVOS EXTERNOS ===== -->
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- ===== FIREBASE SDKs (via CDN) ===== -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<!-- ============================================
+   STATUS DE CONEXÃO (aparece quando está offline)
+   ============================================ -->
+<div id="connectionStatus"></div>
+
+<!-- ============================================
+   BANNER DE ANÚNCIOS (apoio ao projeto)
+   ============================================ -->
+<div class="ad-banner" id="adBanner">
+    <div class="ad-placeholder" id="adPlaceholder" onclick="showAdClick()">
+        📱 Anúncio - Suporte ao PLANTONIX
+    </div>
+</div>
+
+<!-- ============================================
+   TELA DE LOGIN / CADASTRO
+   ============================================ -->
+<div class="login-screen active" id="loginScreen">
+    <div class="login-box">
+        <div class="logo">
+            <h1>PLANT<span>ONIX</span></h1>
+            <p>Gestão de Escalas para Home Care</p>
+        </div>
+
+        <!-- Abas: Entrar / Criar Conta -->
+        <div class="login-tabs">
+            <button class="tab-btn active" id="tabLogin" onclick="switchTab('login')">🔐 Entrar</button>
+            <button class="tab-btn" id="tabSignup" onclick="switchTab('signup')">📝 Criar Conta</button>
+        </div>
+
+        <!-- Seleção de Perfil -->
+        <div class="profile-selector-login">
+            <div class="profile-option selected-admin" id="profileAdmin" onclick="selectProfileLogin('admin')">
+                <span class="profile-icon">👑</span>
+                <span class="profile-label">Administrador</span>
+            </div>
+            <div class="profile-option" id="profileColab" onclick="selectProfileLogin('colab')">
+                <span class="profile-icon">👤</span>
+                <span class="profile-label">Colaborador</span>
+            </div>
+        </div>
+
+        <!-- ===== FORMULÁRIO DE LOGIN ===== -->
+        <div id="loginForm">
+            <div class="form-group">
+                <label>E-mail</label>
+                <input type="email" id="loginEmail" placeholder="seu@email.com" value="admin@plantonix.com">
+            </div>
+            <div class="form-group">
+                <label>Senha</label>
+                <div class="password-wrapper">
+                    <input type="password" id="loginPassword" placeholder="Digite sua senha" value="123456">
+                    <button type="button" class="password-toggle" onclick="togglePassword('loginPassword', this)">👁️</button>
+                </div>
+            </div>
+            <div class="forgot-password">
+                <a onclick="showForgotPassword()">Esqueceu sua senha?</a>
+            </div>
+            <button class="btn-login" id="loginBtn" onclick="handleLogin()">🔐 Entrar</button>
+
+            <!-- ===== DIVISÓRIA ===== -->
+<div style="display:flex;align-items:center;gap:10px;margin:16px 0;">
+    <hr style="flex:1;border:none;border-top:2px solid var(--border-light);">
+    <span style="color:var(--text-tertiary);font-size:12px;">ou</span>
+    <hr style="flex:1;border:none;border-top:2px solid var(--border-light);">
+</div>
+
+<!-- ===== BOTÃO ENTRAR COM GOOGLE ===== -->
+<button class="btn-google" id="googleLoginBtn" onclick="handleGoogleLogin()">
+    <img src="https://www.google.com/favicon.ico" alt="Google" style="width:20px;height:20px;vertical-align:middle;margin-right:10px;">
+    Entrar com Google
+</button>
+            <div id="loginError" class="login-error"></div>
+            <div id="loginSuccess" class="login-success"></div>
+        </div>
+
+        <!-- ===== FORMULÁRIO DE CADASTRO ===== -->
+        <div id="signupForm" style="display:none;">
+            <div class="form-group">
+                <label>Nome Completo</label>
+                <input type="text" id="signupName" placeholder="Seu nome completo">
+            </div>
+            <div class="form-group">
+                <label>E-mail</label>
+                <input type="email" id="signupEmail" placeholder="seu@email.com">
+            </div>
+            <div class="form-group">
+                <label>Senha</label>
+                <div class="password-wrapper">
+                    <input type="password" id="signupPassword" placeholder="Mínimo 6 caracteres">
+                    <button type="button" class="password-toggle" onclick="togglePassword('signupPassword', this)">👁️</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Confirmar Senha</label>
+                <div class="password-wrapper">
+                    <input type="password" id="signupConfirmPassword" placeholder="Confirme sua senha">
+                    <button type="button" class="password-toggle" onclick="togglePassword('signupConfirmPassword', this)">👁️</button>
+                </div>
+            </div>
+
+            <!-- Campos para Administrador -->
+            <div class="company-fields" id="adminFields">
+                <div class="form-group">
+                    <label>Nome da Empresa</label>
+                    <input type="text" id="signupCompanyName" placeholder="Ex: Home Care Vida">
+                </div>
+                <div class="form-group">
+                    <label>Subnome da Empresa (opcional)</label>
+                    <input type="text" id="signupCompanySubname" placeholder="Ex: Cuidando de quem você ama">
+                </div>
+            </div>
+
+            <!-- Campos para Colaborador -->
+            <div class="invite-fields" id="colabFields">
+                <div class="form-group">
+                    <label>Código da Empresa</label>
+                    <input type="text" id="signupCompanyCode" placeholder="Digite o código da empresa">
+                    <small style="color:var(--text-tertiary);font-size:11px;">Peça o código ao administrador da sua empresa</small>
+                </div>
+            </div>
+
+            <button class="btn-login" id="signupBtn" onclick="handleSignup()">📝 Criar Conta</button>
+            <div id="signupError" class="login-error"></div>
+            <div id="signupSuccess" class="login-success"></div>
+        </div>
+
+        <div class="login-footer">
+            <span id="footerText">Já tem conta? <a onclick="switchTab('login')">Faça login</a></span>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================
+   TELA DE RECUPERAÇÃO DE SENHA
+   ============================================ -->
+<div class="login-screen" id="forgotPasswordScreen" style="display:none;">
+    <div class="login-box">
+        <div class="logo">
+            <h1>PLANT<span>ONIX</span></h1>
+            <p>Recuperar Senha</p>
+        </div>
+        <div class="form-group">
+            <label>E-mail</label>
+            <input type="email" id="resetEmail" placeholder="Digite seu e-mail">
+        </div>
+        <button class="btn-login" onclick="resetPassword()">📧 Enviar Link</button>
+        <button class="btn-login" style="background:transparent;color:var(--text-secondary);border:2px solid var(--border-light);margin-top:8px;" onclick="goBackToLogin()">← Voltar</button>
+        <div id="resetError" class="login-error"></div>
+        <div id="resetSuccess" class="login-success"></div>
+    </div>
+</div>
+
+<!-- ============================================
+   APP PRINCIPAL (aparece após o login)
+   ============================================ -->
+<div class="app-container" id="app">
+
+    <!-- HEADER -->
+    <header class="app-header">
+        <button class="menu-icon" id="menuIcon" aria-label="Menu">⋮</button>
+        <div class="app-title">
+            PLANTONIX
+            <span class="sub" id="headerSubname">Sua Escala</span>
+        </div>
+        <div class="header-actions">
+            <span id="profileBadgeHeader" class="profile-badge-app admin" style="display:none;">👑 Admin</span>
+            <button class="logout-btn" onclick="handleLogout()" title="Sair">🚪</button>
+            <button id="themeToggle" class="theme-toggle" aria-label="Alternar tema">🌙</button>
+        </div>
+    </header>
+
+    <!-- MENU -->
+    <nav class="menu-dropdown" id="menuDropdown" role="menu">
+        <!-- MENU ADMINISTRADOR -->
+        <div id="adminMenuItems" class="admin-menu-items">
+            <button class="menu-item" id="menuEmployees" role="menuitem">👥 Colaboradores</button>
+            <button class="menu-item" id="menuReports" role="menuitem">📊 Relatórios</button>
+            <button class="menu-item" id="menuBackup" role="menuitem">💾 Backup</button>
+            <button class="menu-item" id="menuHistory" role="menuitem">📜 Histórico</button>
+            <button class="menu-item" id="menuPrint" role="menuitem">🖨️ Imprimir Escala</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item" id="menuChangePassword" role="menuitem">🔑 Alterar Senha</button>
+            <button class="menu-item" id="menuShare" role="menuitem">📤 Compartilhar Escala</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item" id="menuClearMonth" role="menuitem">🗑️ Limpar mês</button>
+            <button class="menu-item danger" id="menuResetAll" role="menuitem">⚠️ Resetar todos os dados</button>
+        </div>
+
+        <!-- MENU COLABORADOR -->
+        <div id="colabMenuItems" class="colab-menu-items">
+            <button class="menu-item" id="menuColabPrint" role="menuitem">🖨️ Imprimir Escala</button>
+            <button class="menu-item" id="menuColabShare" role="menuitem">📤 Compartilhar Escala</button>
+            <div class="menu-divider"></div>
+            <button class="menu-item" id="menuColabChangePassword" role="menuitem">🔑 Alterar Senha</button>
+        </div>
+
+        <div class="menu-divider"></div>
+        <button class="menu-item" style="opacity:0.5; font-size:11px; cursor:default;">☁️ PLANTONIX v6.0</button>
+    </nav>
+
+    <!-- BRAND -->
+    <div class="brand-area">
+        <div class="brand-name">PLANT<span class="highlight">ONIX</span></div>
+        <div class="brand-subname" id="brandSubname" onclick="editCompanyName()">
+            <span class="placeholder">Clique para definir o nome da empresa</span>
+            <span class="edit-icon">✏️</span>
+        </div>
+    </div>
+
+    <!-- PAINEL BADGE -->
+    <div class="panel-badge admin" id="panelBadge">
+        <span class="panel-icon">👑</span>
+        Painel do Administrador
+    </div>
+
+    <!-- MODO BADGE -->
+    <div class="mode-badge admin" id="modeBadge">👑 Administrador - Controle total</div>
+
+    <!-- NUVEM BADGE -->
+    <div class="cloud-badge">☁️ Dados salvos na nuvem • Sincronizado em tempo real</div>
+
+    <!-- GREETING -->
+    <div class="greeting-card" id="greetingCard">
+        <div class="greeting-content">
+            <div class="greeting-text" id="greetingText">Bom dia, <span class="highlight-name" id="greetingName">Administrador</span></div>
+            <div class="greeting-sub" id="greetingSub">Bem-vindo ao PLANTONIX</div>
+            <div class="greeting-date" id="greetingDate">Hoje é um novo dia</div>
+            <div class="greeting-employee" id="greetingEmployee">
+                <span class="employee-name" id="employeeNameDisplay"></span>
+                <span class="employee-function" id="employeeFunctionDisplay"></span>
+                <span class="employee-tag" id="employeeTag">Hoje</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- PATIENT CARD -->
+    <div class="patient-card" id="patientCard" onclick="openPatientModal()">
+        <div class="patient-label"><span class="icon">👤</span> Paciente do Plantão</div>
+        <div class="patient-name" id="patientNameDisplay">
+            <span class="placeholder">Nenhum paciente cadastrado</span>
+        </div>
+        <div class="patient-details" id="patientDetails"></div>
+        <span class="patient-edit-hint" id="patientEditHint">✏️ editar</span>
+    </div>
+
+    <!-- FLORENCE NIGHTINGALE -->
+    <div class="quote-card-florence" id="florenceCard">
+        <div class="quote-text">
+            A Enfermagem é uma arte; e, para realizá-la como arte, requer uma devoção tão exclusiva, um preparo tão rigoroso quanto a obra de qualquer pintor ou escultor.
+            <span class="quote-author">— Florence Nightingale <span class="heart-icon">❤️</span></span>
+        </div>
+    </div>
+
+    <!-- MONTH COUNTER -->
+    <div class="month-counter">
+        <span class="month-title" id="monthTitle">Junho 2026</span>
+        <span class="month-shifts" id="monthShifts"><span class="count" id="shiftCount">0</span> plantões</span>
+    </div>
+
+    <!-- MONTH NAV -->
+    <div class="month-nav" id="monthNav">
+        <button id="prevMonthBtn">◀</button>
+        <span class="month-label" id="monthLabel">Janeiro 2026</span>
+        <button id="nextMonthBtn">▶</button>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="calendar-grid" id="calendarGrid">
+        <div class="day-name">Dom</div>
+        <div class="day-name">Seg</div>
+        <div class="day-name">Ter</div>
+        <div class="day-name">Qua</div>
+        <div class="day-name">Qui</div>
+        <div class="day-name">Sex</div>
+        <div class="day-name">Sáb</div>
+    </div>
+
+    <!-- SEARCH -->
+    <div class="search-bar" id="searchBar">
+        <input type="text" id="searchInput" placeholder="🔍 Buscar colaborador...">
+        <button id="searchClear" class="search-clear" style="display:none;">✕</button>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="app-footer">
+        <div class="footer-text">
+            “Não sobrecarregue seu dia com as preocupações da noite.”
+            <span class="footer-author">— Chico Xavier <span class="heart-icon">❤️</span></span>
+        </div>
+        <div class="footer-text" style="font-size:10px; margin-top:4px; opacity:0.5; font-style:normal;">
+            ☁️ Dados na nuvem • <span id="footerMode">Administrador</span>
+        </div>
+    </footer>
+</div>
+
+<!-- ============================================
+   FAB - BOTÃO DE AÇÕES RÁPIDAS (APENAS ADMIN)
+   ============================================ -->
+<div class="fab" id="fab">
+    <div class="fab-actions" id="fabActions">
+        <button id="fabNewShift" title="Novo plantão">➕</button>
+        <button id="fabNewEmployee" title="Novo colaborador">👤</button>
+        <button id="fabEditPatient" title="Alterar paciente">🏥</button>
+        <button id="fabPrint" title="Imprimir">🖨️</button>
+    </div>
+    <button class="fab-main" id="fabMain" aria-label="Ações rápidas">✚</button>
+</div>
+
+<!-- ============================================
+   MODALS (JANELAS POP-UP)
+   ============================================ -->
+
+<!-- Modal Editar Colaborador (APENAS ADMIN) -->
+<div class="modal" id="editModal">
+    <div class="modal-content">
+        <h3>✏️ Editar colaborador</h3>
+        <div class="modal-date" id="modalDate">Dia 1 de Janeiro</div>
+        <select id="modalEmployeeSelect"><option value="">Selecione um colaborador</option></select>
+        <input type="text" id="modalNameInput" placeholder="Ou digite um novo nome" maxlength="30">
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('editModal')">Cancelar</button>
+            <button class="btn-save" onclick="saveEditModal()">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Paciente (APENAS ADMIN) -->
+<div class="modal" id="patientModal">
+    <div class="modal-content">
+        <h3>✏️ Editar Paciente</h3>
+        <p class="modal-sub">Informe os dados do paciente do plantão</p>
+        <input type="text" id="patientInput" placeholder="Nome do paciente" maxlength="80">
+        <input type="text" id="patientRoom" placeholder="Quarto (opcional)" maxlength="20">
+        <input type="text" id="patientObs" placeholder="Observações (opcional)" maxlength="100">
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('patientModal')">Cancelar</button>
+            <button class="btn-save" onclick="savePatientModal()">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Colaboradores (APENAS ADMIN) -->
+<div class="modal" id="employeesModal">
+    <div class="modal-content modal-large">
+        <h3>👥 Gerenciar Colaboradores</h3>
+        <p class="modal-sub">Cadastre os colaboradores e escolha a cor de cada um</p>
+        <div class="employee-form">
+            <input type="text" id="empName" placeholder="Nome" maxlength="30">
+            <input type="text" id="empPhone" placeholder="Telefone" maxlength="15">
+            <input type="text" id="empRole" placeholder="Cargo/Função" maxlength="50">
+            <input type="email" id="empEmail" placeholder="E-mail do colaborador" maxlength="50">
+            <input type="password" id="empPassword" placeholder="Senha inicial" maxlength="20">
+            <button id="empAddBtn" class="btn-save" onclick="addEmployee()">➕ Adicionar</button>
+        </div>
+        <p style="font-size:12px; color:var(--text-tertiary); margin-bottom:6px;">🎨 Cor do colaborador:</p>
+        <div class="color-palette" id="colorPalette"></div>
+        <div class="employee-list" id="employeeList"></div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('employeesModal')">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Relatórios (APENAS ADMIN) -->
+<div class="modal" id="reportsModal">
+    <div class="modal-content modal-large">
+        <h3>📊 Relatórios</h3>
+        <div class="report-filters">
+            <select id="reportMonth"></select>
+            <select id="reportYear"></select>
+        </div>
+        <div class="report-stats" id="reportStats">
+            <div class="stat-card"><span class="stat-label">Plantões</span><span class="stat-value" id="statTotal">0</span></div>
+            <div class="stat-card"><span class="stat-label">Colaboradores</span><span class="stat-value" id="statEmployees">0</span></div>
+            <div class="stat-card"><span class="stat-label">Horas</span><span class="stat-value" id="statHours">0h</span></div>
+        </div>
+        <div id="reportChart" class="report-chart"></div>
+        <div class="report-actions">
+            <button class="btn-save" onclick="exportCSV()">📤 Exportar CSV</button>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('reportsModal')">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Backup (APENAS ADMIN) -->
+<div class="modal" id="backupModal">
+    <div class="modal-content">
+        <h3>💾 Backup</h3>
+        <div class="backup-actions">
+            <button class="btn-save" onclick="exportBackup()">📥 Exportar</button>
+            <button class="btn-cancel" onclick="document.getElementById('backupFileInput').click()">📤 Importar</button>
+            <input type="file" id="backupFileInput" accept=".json" style="display:none;" onchange="importBackup(event)">
+        </div>
+        <div id="backupStatus" class="backup-status"></div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('backupModal')">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Histórico (APENAS ADMIN) -->
+<div class="modal" id="historyModal">
+    <div class="modal-content modal-large">
+        <h3>📜 Histórico de Alterações</h3>
+        <p class="modal-sub">Registro de todas as alterações na escala</p>
+        <div class="history-list" id="historyList">
+            <p style="text-align:center;color:var(--text-tertiary);padding:20px;">Nenhuma alteração registrada ainda</p>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('historyModal')">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nome da Empresa (APENAS ADMIN) -->
+<div class="modal" id="companyModal">
+    <div class="modal-content">
+        <h3>🏢 Nome da Empresa</h3>
+        <p class="modal-sub">Digite o nome da sua empresa</p>
+        <input type="text" id="companyInput" placeholder="Ex: Home Care Vida" maxlength="50">
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('companyModal')">Cancelar</button>
+            <button class="btn-save" onclick="saveCompanyName()">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Alterar Senha (AMBOS) -->
+<div class="modal" id="changePasswordModal">
+    <div class="modal-content">
+        <h3>🔑 Alterar Senha</h3>
+        <p class="modal-sub">Digite a senha atual e a nova senha</p>
+        <input type="password" id="currentPassword" placeholder="Senha atual" maxlength="20">
+        <input type="password" id="newPassword" placeholder="Nova senha" maxlength="20">
+        <input type="password" id="confirmPassword" placeholder="Confirmar nova senha" maxlength="20">
+        <div id="changePasswordError" style="color:var(--danger);font-size:13px;font-weight:500;margin-top:8px;display:none;"></div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeModal('changePasswordModal')">Cancelar</button>
+            <button class="btn-save" onclick="changePassword()">Alterar Senha</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================
+   SCRIPTS DO PROJETO
+   ============================================ -->
+<script src="js/firebase.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/firestore.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

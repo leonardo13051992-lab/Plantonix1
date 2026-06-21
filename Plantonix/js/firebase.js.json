@@ -1,0 +1,67 @@
+// ============================================
+// js/firebase.js - CONEXÃO COM O FIREBASE
+// ============================================
+
+// ===== CONFIGURAÇÃO DO FIREBASE =====
+// Estes dados vieram do seu projeto no Firebase Console
+// NÃO mude nada aqui a menos que saiba o que está fazendo
+
+const firebaseConfig = {
+    apiKey: "AIzaSyAe1inC2r0W-cQRv4-61u8yvZBmw3_jMAM",
+    authDomain: "plantonix-4a801.firebaseapp.com",
+    projectId: "plantonix-4a801",
+    storageBucket: "plantonix-4a801.firebasestorage.app",
+    messagingSenderId: "527564268958",
+    appId: "1:527564268958:web:7667610a0695bf61caa28f",
+    measurementId: "G-2WHC6H0FHX"
+};
+
+// ===== INICIALIZA O FIREBASE =====
+firebase.initializeApp(firebaseConfig);
+
+// ===== CRIA AS VARIÁVEIS GLOBAIS =====
+// Agora podemos usar `auth` e `db` em qualquer lugar do app
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// ===== CONFIGURAÇÕES DE PERSISTÊNCIA =====
+
+// 1. Manter a sessão mesmo fechando o navegador
+auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+    .then(() => console.log('✅ Sessão persistente configurada'))
+    .catch(err => console.warn('⚠️ Erro na persistência:', err));
+
+// 2. Habilitar o modo offline (funciona sem internet)
+db.enablePersistence({
+    synchronizeTabs: true
+}).catch(err => {
+    if (err.code === 'failed-precondition') {
+        console.warn('⚠️ Modo offline indisponível (várias abas abertas)');
+    } else if (err.code === 'unimplemented') {
+        console.warn('⚠️ Modo offline não suportado neste navegador');
+    } else {
+        console.warn('⚠️ Erro no modo offline:', err);
+    }
+});
+
+// ===== FUNÇÕES ÚTEIS =====
+
+// Gera um código único para a empresa (ex: HC3J5K9A)
+function generateCompanyCode() {
+    const prefix = 'HC';
+    const timestamp = Date.now().toString(36).toUpperCase();
+    const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+    return `${prefix}${timestamp}${random}`;
+}
+
+// Gera um ID único para a empresa (ex: emp_1234567890_abc123)
+function generateCompanyId() {
+    return `emp_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+}
+
+// Pega a data/hora atual do servidor (usado para timestamps)
+function getTimestamp() {
+    return firebase.firestore.FieldValue.serverTimestamp();
+}
+
+console.log('🔥 Firebase inicializado com sucesso!');

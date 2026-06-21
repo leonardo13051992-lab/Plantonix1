@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===== FUNÇÕES AUXILIARES =====
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin(companyId) {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/empresas/$(companyId)/usuarios/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/empresas/$(companyId)/usuarios/$(request.auth.uid)).data.perfil == 'administrador';
+    }
+    
+    function isCollaborator(companyId) {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/empresas/$(companyId)/usuarios/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/empresas/$(companyId)/usuarios/$(request.auth.uid)).data.perfil == 'colaborador';
+    }
+    
+    function belongsToCompany(companyId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/empresas/$(companyId)/usuarios/$(request.auth.uid));
+    }
+    
+    function canRead(companyId) {
+      return isAdmin(companyId) || isCollaborator(companyId);
+    }
+    
+    function canWrite(companyId) {
+      return isAdmin(companyId);
+    }
+    
+    // ===== EMPRESAS =====
+    match /empresas/{companyId} {
+      // Leitura: apenas membros da empresa
+      allow read: if canRead(companyId);
+      
+      // Criação: qualquer um autenticado pode criar
+      allow create: if isAuthenticated() && 
+        request.resource.data.dono == request.auth.email &&
+        request.auth.uid != null;
+      
+      // Atualização: apenas administrador
+      allow update: if canWrite(companyId);
+      
+      // Exclusão: apenas administrador
+      allow delete: if canWrite(companyId);
+      
+      // ===== USUÁRIOS =====
+      match /usuarios/{userId} {
+        allow read: if canRead(companyId);
+        allow create: if isAuthenticated() && request.auth.uid == userId;
+        allow update: if isAuthenticated() &&
+          (request.auth.uid == userId || isAdmin(companyId));
+        allow delete: if canWrite(companyId);
+      }
+      
+      // ===== COLABORADORES =====
+      match /colaboradores/{colabId} {
+        allow read: if canRead(companyId);
+        allow create: if canWrite(companyId);
+        allow update: if canWrite(companyId);
+        allow delete: if canWrite(companyId);
+      }
+      
+      // ===== ESCALAS =====
+      match /escalas/{scaleId} {
+        allow read: if canRead(companyId);
+        allow create: if canWrite(companyId);
+        allow update: if canWrite(companyId);
+        allow delete: if canWrite(companyId);
+      }
+      
+      // ===== CONFIGURAÇÕES =====
+      match /configuracoes/{configId} {
+        allow read: if canRead(companyId);
+        allow create: if canWrite(companyId);
+        allow update: if canWrite(companyId);
+        allow delete: if canWrite(companyId);
+      }
+      
+      // ===== AVISOS =====
+      match /avisos/{avisoId} {
+        allow read: if canRead(companyId);
+        allow create: if canWrite(companyId);
+        allow update: if canWrite(companyId);
+        allow delete: if canWrite(companyId);
+      }
+      
+      // ===== HISTÓRICO =====
+      match /historico/{historyId} {
+        allow read: if canRead(companyId);
+        allow create: if canWrite(companyId);
+        allow update: if canWrite(companyId);
+        allow delete: if canWrite(companyId);
+      }
+    }
+  }
+}
